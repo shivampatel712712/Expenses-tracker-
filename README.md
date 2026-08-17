@@ -1,4 +1,6 @@
 # Personal Expense Tracker - MERN
+## Features
+- Track personal expenses
 
 A simple MERN Stack personal expense tracker for college/internship projects.
 
