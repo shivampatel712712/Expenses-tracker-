@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { PieChart, Pie, Tooltip, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 
-const API = 'http://localhost:5000/api';
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6'];
 
 const categories = ['Food', 'Travel', 'Shopping', 'Education', 'Bills', 'Entertainment', 'Health', 'Other'];
@@ -12,7 +12,7 @@ function App() {
   const [authMode, setAuthMode] = useState('login');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [transactions, setTransactions] = useState([]);
-  const [tx, setTx] = useState({ type: 'expense', title: '', amount: '', category: 'Food', description: '', date: new Date().toISOString().slice(0, 10) });
+  const [tx, setTx] = useState({ type: 'expense', title: '', amount: '', category: 'Food', description: '', notes: '', time: new Date().toTimeString().slice(0, 5), paymentStatus: 'offline', date: new Date().toISOString().slice(0, 10) });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [dark, setDark] = useState(localStorage.getItem('theme') || 'light');
@@ -87,7 +87,7 @@ function App() {
     setLoading(true);
     try {
       await axios.post(API + '/transactions', { ...tx, amount: Number(tx.amount) }, { headers: { Authorization: 'Bearer ' + token } });
-      setTx({ ...tx, title: '', amount: '', description: '' });
+      setTx({ type: 'expense', title: '', amount: '', category: 'Food', description: '', notes: '', time: new Date().toTimeString().slice(0, 5), paymentStatus: 'offline', date: new Date().toISOString().slice(0, 10) });
       addToast('Transaction added!');
       load();
     } catch (e) {
@@ -183,8 +183,8 @@ function App() {
   };
 
   const exportCSV = () => {
-    const headers = ['Date', 'Type', 'Title', 'Category', 'Amount', 'Description'];
-    const rows = filtered.map(t => [t.date, t.type, t.title, t.category, t.amount, t.description || ''].join(','));
+    const headers = ['Date', 'Time', 'Type', 'Title', 'Category', 'Amount', 'Description', 'Notes', 'Payment Status'];
+    const rows = filtered.map(t => [t.date, t.time || '', t.type, t.title, t.category, t.amount, t.description || '', t.notes || '', t.paymentStatus || ''].join(','));
     const csv = [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -209,10 +209,12 @@ function App() {
     return true;
   });
 
-  const pieData = categories.map(c => ({
-    name: c,
-    value: filtered.filter(x => x.type === 'expense' && x.category === c).reduce((a, x) => a + x.amount, 0)
-  })).filter(x => x.value > 0);
+  const pieData = categories.map(c => {
+    const value = filtered.filter(x => x.type === 'expense' && x.category === c).reduce((a, x) => a + x.amount, 0);
+    const total = filtered.filter(x => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
+    const pct = total > 0 ? ((value / total) * 100).toFixed(0) : 0;
+    return { name: c, value, pct };
+  }).filter(x => x.value > 0);
 
   const monthlyData = [];
   const monthMap = {};
@@ -331,8 +333,31 @@ function App() {
                   <input type="date" value={tx.date} onChange={e => setTx({ ...tx, date: e.target.value })} />
                 </div>
                 <div className="form-group">
-                  <label>Description (optional)</label>
-                  <input placeholder="Note..." value={tx.description} onChange={e => setTx({ ...tx, description: e.target.value })} />
+                  <label>Time</label>
+                  <input type="time" value={tx.time} onChange={e => setTx({ ...tx, time: e.target.value })} />
+                </div>
+              </div>
+              <div className="two-col-form">
+                <div className="form-group">
+                  <label>Description</label>
+                  <input placeholder="Short description" value={tx.description} onChange={e => setTx({ ...tx, description: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label>Notes</label>
+                  <input placeholder="Additional notes" value={tx.notes} onChange={e => setTx({ ...tx, notes: e.target.value })} />
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Payment Status</label>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: '10px 16px', border: `1px solid ${tx.paymentStatus === 'online' ? 'var(--primary)' : 'var(--border)'}`, borderRadius: '8px', background: tx.paymentStatus === 'online' ? 'rgba(99,102,241,0.05)' : 'transparent' }}>
+                    <input type="radio" name="paymentStatus" value="online" checked={tx.paymentStatus === 'online'} onChange={e => setTx({ ...tx, paymentStatus: e.target.value })} style={{ accentColor: 'var(--primary)' }} />
+                    <span>💳 Online</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: '10px 16px', border: `1px solid ${tx.paymentStatus === 'offline' ? 'var(--primary)' : 'var(--border)'}`, borderRadius: '8px', background: tx.paymentStatus === 'offline' ? 'rgba(99,102,241,0.05)' : 'transparent' }}>
+                    <input type="radio" name="paymentStatus" value="offline" checked={tx.paymentStatus === 'offline'} onChange={e => setTx({ ...tx, paymentStatus: e.target.value })} style={{ accentColor: 'var(--primary)' }} />
+                    <span>💵 Offline / Cash</span>
+                  </label>
                 </div>
               </div>
               <button type="submit" className="btn btn-primary" disabled={loading}>
@@ -347,7 +372,7 @@ function App() {
               <div className="chart-container">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={pieData} dataKey="value" nameKey="name" outerRadius={95} label>
+                    <Pie data={pieData} dataKey="value" nameKey="name" outerRadius={95} label={({ name, pct }) => `${name} ${pct}%`}>
                       {pieData.map((entry, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                     </Pie>
                     <Tooltip formatter={(value) => `₹${value.toFixed(2)}`} />
@@ -405,8 +430,18 @@ function App() {
                     <div className="tx-title">{x.title}</div>
                     <div className="tx-meta">
                       <span className={`badge badge-${x.type}`}>{x.type}</span>
-                      {' '}{x.category} • {new Date(x.date).toLocaleDateString()}
+                      {' '}{x.category} • {new Date(x.date).toLocaleDateString()}{x.time ? ` • ${x.time}` : ''}
                     </div>
+                    {(x.notes || x.description) && (
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px', fontStyle: 'italic' }}>
+                        {x.notes || x.description}
+                      </div>
+                    )}
+                    {x.paymentStatus && (
+                      <span className={`badge ${x.paymentStatus === 'online' ? 'badge-income' : 'badge-expense'}`} style={{ marginTop: '4px' }}>
+                        {x.paymentStatus === 'online' ? '💳 Online' : '💵 Offline'}
+                      </span>
+                    )}
                   </div>
                   <div className={`tx-amount ${x.type}`}>₹{x.amount.toFixed(2)}</div>
                   <div className="tx-actions">
@@ -510,8 +545,29 @@ function App() {
               <input type="date" value={editTx.date?.slice(0, 10)} onChange={e => setEditTx({ ...editTx, date: e.target.value })} />
             </div>
             <div className="form-group">
+              <label>Time</label>
+              <input type="time" value={editTx.time || ''} onChange={e => setEditTx({ ...editTx, time: e.target.value })} />
+            </div>
+            <div className="form-group">
               <label>Description</label>
               <textarea value={editTx.description || ''} onChange={e => setEditTx({ ...editTx, description: e.target.value })} rows={2}></textarea>
+            </div>
+            <div className="form-group">
+              <label>Notes</label>
+              <textarea value={editTx.notes || ''} onChange={e => setEditTx({ ...editTx, notes: e.target.value })} rows={2}></textarea>
+            </div>
+            <div className="form-group">
+              <label>Payment Status</label>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: '10px 16px', border: `1px solid ${editTx.paymentStatus === 'online' ? 'var(--primary)' : 'var(--border)'}`, borderRadius: '8px', background: editTx.paymentStatus === 'online' ? 'rgba(99,102,241,0.05)' : 'transparent' }}>
+                  <input type="radio" name="editPaymentStatus" value="online" checked={editTx.paymentStatus === 'online'} onChange={e => setEditTx({ ...editTx, paymentStatus: e.target.value })} style={{ accentColor: 'var(--primary)' }} />
+                  <span>💳 Online</span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: '10px 16px', border: `1px solid ${editTx.paymentStatus === 'offline' ? 'var(--primary)' : 'var(--border)'}`, borderRadius: '8px', background: editTx.paymentStatus === 'offline' ? 'rgba(99,102,241,0.05)' : 'transparent' }}>
+                  <input type="radio" name="editPaymentStatus" value="offline" checked={editTx.paymentStatus === 'offline'} onChange={e => setEditTx({ ...editTx, paymentStatus: e.target.value })} style={{ accentColor: 'var(--primary)' }} />
+                  <span>💵 Offline / Cash</span>
+                </label>
+              </div>
             </div>
             <div className="modal-actions">
               <button className="btn btn-secondary" onClick={() => { setEditId(null); setEditTx(null); }}>Cancel</button>

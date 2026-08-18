@@ -210,8 +210,8 @@ input, select, textarea {
 }
 
 header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+  color: white;
   padding: 16px 24px;
   display: flex;
   justify-content: space-between;
@@ -219,7 +219,7 @@ header {
   position: sticky;
   top: 0;
   z-index: 100;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 
 header h1 {
@@ -228,6 +228,7 @@ header h1 {
   display: flex;
   align-items: center;
   gap: 10px;
+  color: white;
 }
 
 .header-actions {
@@ -237,20 +238,20 @@ header h1 {
 }
 
 .icon-btn {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.2);
   border-radius: 8px;
   padding: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text);
+  color: white;
   width: 36px;
   height: 36px;
 }
 
 .icon-btn:hover {
-  background: var(--border);
+  background: rgba(255,255,255,0.25);
 }
 
 main {
@@ -275,7 +276,22 @@ main {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  position: relative;
+  overflow: hidden;
 }
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+.stat-card.income::before { background: linear-gradient(90deg, #10b981, #34d399); }
+.stat-card.expense::before { background: linear-gradient(90deg, #ef4444, #f87171); }
+.stat-card.balance::before { background: linear-gradient(90deg, #6366f1, #818cf8); }
 
 .stat-card .label {
   font-size: 13px;
@@ -406,6 +422,8 @@ main {
 
 .badge-income { background: rgba(16,185,129,0.1); color: var(--success); }
 .badge-expense { background: rgba(239,68,68,0.1); color: var(--danger); }
+.badge-online { background: rgba(99,102,241,0.1); color: var(--primary); }
+.badge-offline { background: rgba(245,158,11,0.1); color: var(--warning); }
 
 .empty-state {
   text-align: center;
